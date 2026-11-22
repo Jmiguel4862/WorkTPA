@@ -13,6 +13,7 @@ struct Vertice{
     int dado;
     int grau = 0;
     int qtVizinhos = 0;
+    bool pintado = false;
     Vizinho *comecoVizinho = NULL;
     Vizinho *finalVizinho = NULL;
 
@@ -43,16 +44,27 @@ bool inserirVertice(Grafo *g , int c);
 void lerArquivoDOT(Grafo **g , char*arquivo);
 bool temVertice(Grafo *g, int dado);
 Vizinho *menorVizinho(Vertice *raiz);
+void geraArquivoDOT(Grafo *g , char *dot);
+int algoritoDijkstra( Grafo *g, int a , int b, int **disntanciaMinima);
 
 int main()
 {
     Grafo *grafo = NULL;
-    clock_t inicio, fim;
-    double time;
-    char arquivo[] = "g01_mini.dot" , dot[] = "kruskal";
+    int *minDist = NULL;
+    int maxMinDist;
+    char arquivo[] = "g01_mini.dot" , dot[] = "menorcaminho";
     inicializaGrafo(&grafo , TamInit);
     lerArquivoDOT(&grafo , arquivo);
+    maxMinDist = algoritoDijkstra(grafo, 1, 0 , &minDist);
+    for (int i = 0; i < maxMinDist; i++)
+    {
+        printf("\n\n %d" , grafo->ListaVertices[minDist[i]]->dado);
+        grafo->ListaVertices[minDist[i]]->pintado = true;
+    }
+    
+    geraArquivoDOT(grafo, dot);
     LiberaGrafo(&grafo);
+    
     return 0;
 }
 
@@ -186,11 +198,11 @@ void lerArquivoDOT(Grafo **g , char*arquivo){
         {
             (*g)->direcionado = true;
         }     
-        else if(sscanf(line , "  %d -> %d [weight=%d, label =\"%d\"];" , &v1 , &v2, &peso, &num) == 4)
+        else if(sscanf(line , "  %d -> %d [weight=%d, label=\"%d\"];" , &v1 , &v2, &peso, &num) == 4)
         {
             inserirConectar(*g, v1, v2, peso);
         }
-        else if(sscanf(line , "  %d -- %d [weight=%d, label =\"%d\"];" , &v1 , &v2, &peso, &num) == 4)
+        else if(sscanf(line , "  %d -- %d [weight=%d, label=\"%d\"];" , &v1 , &v2, &peso, &num) == 4)
         {
             inserirConectar(*g , v1 , v2 , peso);
         }
@@ -204,12 +216,51 @@ bool temVertice(Grafo *g, int dado) {
     return (g->ListaVertices[dado] != NULL)?true:false; 
 }
 
-void algoritoDijkstra( Grafo *g, int a , int b){
-    if (g == NULL || a >= g->maxVertices || a >= g->maxVertices || g->ListaVertices[a] == NULL || g->ListaVertices[b] == NULL || a == b) 
-    return;
+void geraArquivoDOT(Grafo *g , char *dot){
+    if(g == NULL)
+    {
+        printf("\n\n [ERRO] -  Grafo não incializado");
+        return;
+    }
+    strcat(dot, ".dot");
+    FILE *arq = fopen(dot , "w");
+    Vizinho *atual;
+    char pintar[]= ", color=\"#FF0000\"";
+
+    if (arq == NULL)return;
+    if(g->direcionado) fprintf( arq,"digraph MeuGrafo {\n");
+    else fprintf( arq,"graph MeuGrafo {\n");
+    for(int i = 0; i < g->maxVertices; i++)
+    {
+        if (g->ListaVertices[i] != NULL)
+        {
+            atual = g->ListaVertices[i]->comecoVizinho;
+            while (atual != NULL)
+            {
+                if(g->direcionado)
+                {
+                    fprintf(arq, "  %d -> %d [weight=%d, label =\"%d\"%s];\n", g->ListaVertices[i]->dado, atual->vizinho->dado, atual->peso, atual->peso , (g->ListaVertices[i]->pintado)?pintar:""); 
+                }
+                else 
+                {
+                    if(atual->vizinho->dado > i)
+                        fprintf(arq, "  %d -- %d [weight=%d, label =\"%d\"%s];\n", g->ListaVertices[i]->dado, atual->vizinho->dado, atual->peso, atual->peso , (g->ListaVertices[i]->pintado)?pintar:""); 
+                }
+                atual = atual->prox;
+            }      
+        }
+    }
+                
+    fprintf(arq , "\n}");
+    fclose(arq);
+}
+
+int algoritoDijkstra( Grafo *g, int a , int b , int **disntanciaMinima){
+    if (g == NULL || a >= g->maxVertices || b >= g->maxVertices || g->ListaVertices[a] == NULL || g->ListaVertices[b] == NULL || a == b) 
+    return 0;
     char *situacao = new char[g->maxVertices];
     int *distancia = new int [g->maxVertices];
-    int ind;
+    int *disntanciaMinimaDesc = NULL;
     Vertice **origem = new Vertice*[g->maxVertices];
     Vertice *atualVertice = g->ListaVertices[a] , *destinoVertice = g->ListaVertices[b];
     Vizinho *atualVizinho = NULL;
@@ -222,31 +273,55 @@ void algoritoDijkstra( Grafo *g, int a , int b){
     }
     
     distancia[a] = 0;
-    origem[a] = NULL;
-
     while (atualVertice != destinoVertice)
     {
-        situacao[a] = 'a';
+        int indVizinho , prox = -1, indAtual,  min =INT_MAX;
+        indAtual = atualVertice->dado;
+        situacao[indAtual] = 'a';
         atualVizinho = atualVertice->comecoVizinho;
-        ind = atualVizinho->vizinho->dado;
+
         while (atualVizinho != NULL)
         {
-            if(situacao[atualVizinho->peso] == 'n' && (distancia[atualVertice->dado] + atualVizinho->peso)  < distancia[ind])
+            indVizinho = atualVizinho->vizinho->dado;
+            if(situacao[indVizinho] == 'n' && (distancia[indAtual] + atualVizinho->peso)  < distancia[indVizinho])
             {
-                origem[ind] = atualVertice;
-                distancia[ind] = distancia[atualVertice->dado] + atualVizinho->peso;
+                origem[indVizinho] = atualVertice;
+                distancia[indVizinho] = distancia[indAtual] + atualVizinho->peso;
             }
             atualVizinho = atualVizinho->prox;
         }
-        
-        int prox,  min =INT_MAX;
+    
         for (int i = 0; i < g->maxVertices; i++)
             if (situacao[i] == 'n' && distancia[i] < min)
             {
                 min = distancia[i];
                 prox = i;
             }
-        situacao[atualVertice->dado] =  'v';
+        if (prox == -1) break;
+
+        situacao[indAtual] =  'v';
         atualVertice = g->ListaVertices[prox];
     }
+    int i = 0 , j = 0;
+    if(atualVertice == destinoVertice) 
+    {
+        disntanciaMinimaDesc =  new int[g->qtVertices];
+    
+        while (origem[atualVertice->dado] != NULL){
+            disntanciaMinimaDesc[i] = atualVertice->dado;
+            i++;
+            atualVertice =  origem[atualVertice->dado];
+        }
+        disntanciaMinimaDesc[i++] = a;
+        *disntanciaMinima = new int[i];
+        while (i > 0)
+            (*disntanciaMinima)[j++] = disntanciaMinimaDesc[--i];
+    }
+    
+    if(disntanciaMinimaDesc != NULL) delete []disntanciaMinimaDesc;
+    delete []origem;
+    delete []distancia;
+    delete [] situacao;
+
+    return j;
 }
