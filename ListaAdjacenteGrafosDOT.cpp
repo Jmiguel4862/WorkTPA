@@ -1,23 +1,36 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
-#include <cstdlib>
-#define TamInit 20
+#include <algorithm>
+#define TamInit 200000
+#define TamStr 400
 
 struct Vertice;
 struct Vizinho;
 
 
 struct Vertice{
-    char dado;
+    int dado;
     int grau = 0;
-    Vizinho *vizinho = NULL;
+    int qtVizinhos = 0;
+    Vizinho *comecoVizinho = NULL;
+    Vizinho *finalVizinho = NULL;
+
 };
 struct Vizinho
 {
     int peso;
+    Vertice *pai;
     Vertice *vizinho = NULL;
     Vizinho *prox = NULL;
+};
+
+struct Grafo{
+    Vertice **ListaVertices = NULL;
+    bool direcionado = false;
+    int grauRegular;
+    int qtVertices = 0;
+    int maxVertices;
 };
 
 struct DadosGrafo
@@ -26,14 +39,6 @@ struct DadosGrafo
     int grauRegular = -1;
     bool direcionado;
     int preenchimentoArestas;
-};
-
-struct Grafo{
-    Vertice **ListaVertices = NULL;
-    bool direcionado;
-    int grauRegular = -1; 
-    int qtVertices;
-    int maxVertices;
 };
 
 //DECLARAÇÕES DE FUNÇÕES
@@ -49,15 +54,22 @@ void conectandoVertices(Grafo *g);
 void conectar(Grafo *g, int v1 , int v2 , int peso);
 void conectar(Grafo *g, char v1 , char v2 , int peso);
 bool inserirVertice(Grafo *g , char c);
-int buscarVertice(Grafo *g , char c);
-void lerArquivoDOT(Grafo **g);
+int buscarVertice(Grafo *g   , char c);
+void lerArquivoDOT(Grafo **g , char *arquivo);
 void geraArquivoDOT(Grafo *g);
-bool hasVizinho(Vertice *v, Vertice *buscado);
-void conectarUM(Grafo *g, int v1 , int v2 , int peso);
+bool temVizinho(Vertice *v, Vertice *buscado);
+bool conectarUM(Grafo *g, int v1 , int v2 , int peso);
+bool temVertice(Grafo *g, int dado);
+void inserirConectar(Grafo *g , int v1 , int v2 , int peso);
 //FUNÇÕES AUXILIARES
 void cleanBuffer(){
     char c;
     while ((c = getchar()) != '\n' && c !=  EOF);
+}
+void cleanBuffer(char *s , int max){
+    int tam =strlen(s) - 1;
+    if (s[tam] == '\n') s[tam] = '\0';
+    else if (tam == max) cleanBuffer();
 }
 
 bool letInt(int &n){
@@ -73,7 +85,6 @@ bool letInt(int &n){
 //DECLARAÇÃO DO MAIN
 int main()
 {
-    printf("ok");
     srand(time(NULL));
     menu();
     return 0;
@@ -83,6 +94,7 @@ int main()
 void menu(){
     int op;
     Grafo *grafo = NULL;
+    char arquivo[TamStr];
     inicializaGrafo(&grafo , TamInit);
     do
     {
@@ -114,7 +126,10 @@ void menu(){
             geraArquivoDOT(grafo);
             break;
         case 5:
-            lerArquivoDOT(&grafo);
+            printf("\n\n Qual arquivo e para ler: ");
+            fgets(arquivo, TamStr, stdin);
+            cleanBuffer(arquivo, TamStr);
+            lerArquivoDOT(&grafo , arquivo);
             break;
         case 6:
             printGrafo(grafo);
@@ -134,11 +149,11 @@ void menu(){
 
 void liberaVertices(Grafo *g , int tamanho){
     Vizinho *del, *atual;
-    for(int i  = 0; i < g->qtVertices;i++)
+    for(int i  = 0; i < g->maxVertices;i++)
     {
         if(g->ListaVertices[i] != NULL)
         {
-            atual = g->ListaVertices[i]->vizinho;
+            atual = g->ListaVertices[i]->comecoVizinho;
             while (atual != NULL)
             {
                 del = atual;
@@ -150,7 +165,6 @@ void liberaVertices(Grafo *g , int tamanho){
         }
     }
     g->maxVertices = tamanho;
-    g->qtVertices = 0;
 }
 
 void inicializaGrafo(Grafo **gr , int tamanho){
@@ -192,7 +206,7 @@ void printGrafo(Grafo *g){
     for(int i = 0; i < g->maxVertices; i++)
         if(g->ListaVertices[i] != NULL)
         {
-            atual = g->ListaVertices[i]->vizinho;
+            atual = g->ListaVertices[i]->comecoVizinho;
             printf("\n %d) Vertice: %c -- Seus Vizinhos: " ,i+1, g->ListaVertices[i]->dado);
             while (atual != NULL)
             {
@@ -202,10 +216,10 @@ void printGrafo(Grafo *g){
         }
 }
 
-bool hasVizinho(Vertice *v, Vertice *buscado){
+bool temVizinho(Vertice *v, Vertice *buscado){
     if(v == NULL || buscado == NULL)
         return false;
-    Vizinho *atual = v->vizinho;
+    Vizinho *atual = v->comecoVizinho;
     while (atual != NULL)
     {
         if (atual->vizinho == buscado)
@@ -219,11 +233,11 @@ int proximoVerticeIncompleto(Grafo *g , int atual){
     if(g == NULL) return -1;
     int alvo = intRand(g->qtVertices) , init = alvo;
     for (; alvo < g->qtVertices; alvo++)
-        if (alvo != atual && !hasVizinho(g->ListaVertices[atual] , g->ListaVertices[alvo]) && g->ListaVertices[alvo]->grau < g->grauRegular)
+        if (alvo != atual && !temVizinho(g->ListaVertices[atual] , g->ListaVertices[alvo]) && g->ListaVertices[alvo]->grau < g->grauRegular)
             return alvo;
     alvo = init - 1;
     for (; alvo >= 0 ; alvo--)
-        if (alvo != atual && !hasVizinho(g->ListaVertices[atual] , g->ListaVertices[alvo]) && g->ListaVertices[alvo]->grau < g->grauRegular)
+        if (alvo != atual && !temVizinho(g->ListaVertices[atual] , g->ListaVertices[alvo]) && g->ListaVertices[alvo]->grau < g->grauRegular)
             return alvo; 
     return -1;
 }
@@ -347,42 +361,58 @@ void conectandoVertices(Grafo *g){
     conectar(g, v1, v2 , peso);
 }
  
-void conectarUM(Grafo *g, int v1 , int v2 , int peso){
-    if( g->ListaVertices[v1] == NULL || g->ListaVertices[v2] == NULL  || hasVizinho(g->ListaVertices[v1], g->ListaVertices[v2]) )
-        return;
-    Vizinho *atual = g->ListaVertices[v1]->vizinho , *novo = new Vizinho;
+bool conectarUM(Grafo *g, int v1 , int v2 , int peso){
+    if(temVizinho(g->ListaVertices[v1], g->ListaVertices[v2]) )
+        return false;
+    Vizinho *atual = g->ListaVertices[v1]->comecoVizinho , *novo = new Vizinho;
     Vertice *vizinho = g->ListaVertices[v2];
     novo->peso = peso;
     novo->vizinho = vizinho;
-
+    novo->pai = g->ListaVertices[v1];
     if (atual == NULL)
-        g->ListaVertices[v1]->vizinho = novo;
+    {
+        g->ListaVertices[v1]->comecoVizinho = novo;
+        g->ListaVertices[v1]->finalVizinho= novo;
+    }
+    else
+    {
+        g->ListaVertices[v1]->finalVizinho->prox = novo;
+        g->ListaVertices[v1]->finalVizinho = novo;
+    }
 
-    else while(atual != NULL) 
-        {
-            if(atual->prox == NULL)
-            {
-                atual->prox = novo;
-                break;
-            }
-            atual = atual->prox;
-        }
     g->ListaVertices[v1]->grau++;
-    g->ListaVertices[v2]->grau++;
+    g->ListaVertices[v1]->qtVizinhos++;
+    if (g->direcionado)
+    {
+        g->ListaVertices[v2]->grau++;
+        g->ListaVertices[v2]->qtVizinhos++;
+    }
+    return true;
 }
 
 void conectar(Grafo *g, int v1 , int v2 , int peso){
     conectarUM(g, v1, v2, peso);
-    if(!g->direcionado) {
-        conectarUM(g, v2, v1, peso);
-        g->ListaVertices[v1]->grau--;
-        g->ListaVertices[v2]->grau--;
-    }
+    if(!g->direcionado)
+        conectarUM(g, v2, v1, peso );
 }
 
 void conectar(Grafo *g, char v1 , char v2 , int peso){
     int nv1 = buscarVertice(g , v1), nv2 = buscarVertice(g,v2);
     if(nv1 != -1 && nv2 != -1) conectar(g, nv1, nv2 , peso);
+}
+
+bool temVertice(Grafo *g, int dado) {
+    if (g == NULL || g->qtVertices == 0 || dado >= g->maxVertices) return false;
+    return (g->ListaVertices[dado] != NULL)?true:false; 
+}
+
+bool inserirVertice(Grafo *g , int i){
+    if (g == NULL || i >= g->maxVertices || g->qtVertices >= g->maxVertices || temVertice(g, i))
+        return false;
+    g->ListaVertices[i] =  new Vertice;
+    g->ListaVertices[i]->dado = i;
+    g->qtVertices++;
+    return true;
 }
 
 bool inserirVertice(Grafo *g , char c){
@@ -404,45 +434,10 @@ int buscarVertice(Grafo *g , char c){
     return -1;
 }
 
-void lerArquivoDOT(Grafo **g){
-    FILE *arq = fopen("MeuGrafo.dot", "r");
-    if (arq ==  NULL)
-    {
-        printf("\n\n\n ERRO AO ABRIR O ARQUIVO !!!");
-        return;
-    }
-    inicializaGrafo(g , (*g)->maxVertices);
-    char line[400];
-    char primeiraLinha[200];
-    char v1 , v2;
-    int peso , num;
-    while(fgets(line , 400 , arq) != NULL && strcmp(line, "}") != 0)
-    {
-        if(sscanf(line , "graph %[^ ] {" , primeiraLinha ) == 1)
-        {
-            (*g)->direcionado = false;
-        }
-        else if (sscanf(line , "digraph %[^ ] {" , primeiraLinha ) == 1)
-        {
-            (*g)->direcionado = true;
-        }
-        else if(sscanf(line , "\t%c -> %c [label = \"%d\" , weight = %d];" , &v1 , &v2, &peso, &num) == 4)
-        {
-            if (buscarVertice(*g , v1) == -1)  inserirVertice(*g, v1);
-            if (buscarVertice(*g , v2) == -1)  inserirVertice(*g, v2);
-            conectar(*g, v1, v2, peso);
-        }
-        else if(sscanf(line , "\t%c -- %c [label = \"%d\" , weight = %d];" , &v1 , &v2, &peso, &num) == 4)
-        {
-            if (buscarVertice(*g , v1) == -1)  inserirVertice(*g, v1);
-            if (buscarVertice(*g , v2) == -1)  inserirVertice(*g, v2);
-            conectar(*g, v1, v2, peso);
-        }
-        else if(sscanf(line , "\t%c;" , &v1) == 1 && buscarVertice(*g , v1) == -1)
-            inserirVertice(*g, v1);
-    }
-    printf("\n\n !!! Aquivo Lido com sucesso");
-    fclose(arq);
+void inserirConectar(Grafo *g , int v1 , int v2 , int peso){
+    if(!temVertice(g , v1) && !inserirVertice(g, v1)) return;
+    if(!temVertice(g , v2) && !inserirVertice(g, v2)) return;
+    conectar(g, v1, v2, peso);
 }
 
 void geraArquivoDOT(Grafo *g){
@@ -451,32 +446,27 @@ void geraArquivoDOT(Grafo *g){
         printf("\n\n [ERRO] -  Grafo não incializado");
         return;
     }
-    FILE *arq = fopen("MeuGrafo.dot" , "w");
+    FILE *arq = fopen("Meugrafo.dot" , "w");
     Vizinho *atual;
-    int j;
 
     if (arq == NULL)return;
     if(g->direcionado) fprintf( arq,"digraph MeuGrafo {\n");
     else fprintf( arq,"graph MeuGrafo {\n");
-    for(int i = 0; i < g->maxVertices;i++)
-        if(g->ListaVertices[i] != NULL)
-            fprintf(arq , "\t%c;\n" , g->ListaVertices[i]->dado);
     for(int i = 0; i < g->maxVertices; i++)
     {
         if (g->ListaVertices[i] != NULL)
         {
-            atual = g->ListaVertices[i]->vizinho;
+            atual = g->ListaVertices[i]->comecoVizinho;
             while (atual != NULL)
             {
                 if(g->direcionado)
                 {
-                    fprintf(arq, "\t%c -> %c [label = \"%d\" , weight = %d];\n", g->ListaVertices[i]->dado, atual->vizinho->dado, atual->peso, atual->peso); 
+                    fprintf(arq, "  %d -> %d [weight=%d, label =\"%d\"];\n", g->ListaVertices[i]->dado, atual->vizinho->dado, atual->peso, atual->peso); 
                 }
                 else 
                 {
-                    j = buscarVertice(g , atual->vizinho->dado);
-                    if(j > i)
-                        fprintf(arq, "\t%c -- %c [label = \"%d\" , weight = %d];\n", g->ListaVertices[i]->dado, atual->vizinho->dado, atual->peso, atual->peso); 
+                    if(atual->vizinho->dado > i)
+                        fprintf(arq, "  %d -- %d [weight=%d, label =\"%d\"];\n", g->ListaVertices[i]->dado, atual->vizinho->dado, atual->peso, atual->peso); 
                 }
                 atual = atual->prox;
             }      
@@ -484,5 +474,40 @@ void geraArquivoDOT(Grafo *g){
     }
                 
     fprintf(arq , "\n}");
+    fclose(arq);
+}
+
+void lerArquivoDOT(Grafo **g , char*arquivo){
+    if(*g == NULL) return;
+    FILE *arq = fopen(arquivo, "r");
+    if (arq ==  NULL)
+    {
+        printf("\n\n\n ERRO AO ABRIR O ARQUIVO !!!");
+        return;
+    }
+    inicializaGrafo(g , (*g)->maxVertices);
+    char line[400];
+    char primeiraLinha[200];
+    int peso , num , v1 , v2;
+    while(fgets(line , 400 , arq) != NULL && strcmp(line, "}\n") != 0)
+    {
+        if(sscanf(line , "graph %[^ ] {" , primeiraLinha ) == 1)
+        {
+            (*g)->direcionado = false;
+        }
+        else if (sscanf(line , "digraph %[^ ] {" , primeiraLinha ) == 1)
+        {
+            (*g)->direcionado = true;
+        }     
+        else if(sscanf(line , "  %d -> %d [weight=%d, label =\"%d\"];" , &v1 , &v2, &peso, &num) == 4)
+        {
+            inserirConectar(*g, v1, v2, peso);
+        }
+        else if(sscanf(line , "  %d -- %d [weight=%d, label =\"%d\"];" , &v1 , &v2, &peso, &num) == 4)
+        {
+            inserirConectar(*g , v1 , v2 , peso);
+        }
+    }
+    printf("\n\n !!! Aquivo Lido com sucesso\n\n");
     fclose(arq);
 }

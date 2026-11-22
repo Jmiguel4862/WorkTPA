@@ -2,7 +2,7 @@
 #include <cstring>
 #include <ctime>
 #include <algorithm>
-#define TamInit 2000000
+#define TamInit 200000
 
 struct Vertice;
 struct Vizinho;
@@ -44,24 +44,24 @@ bool temVertice(Grafo *g, int dado);
 void printGrafo(Grafo *g);
 Vizinho *menorVizinho(Vertice *raiz);
 void algoritmoKruskal(Grafo **g);
-void geraArquivoDOT(Grafo *g);
+void geraArquivoDOT(Grafo *g , char *dot);
 
 int main()
 {
     Grafo *grafo = NULL;
     clock_t inicio, fim;
     double time;
-    char arquivo[] = "g01_mini.dot";
-    inicio = clock();
+    char arquivo[] = "g05_muito_grande.dot" , dot[] = "kruskal";
     inicializaGrafo(&grafo , TamInit);
     printf("\n\n arquivo lido: %s\n\n" , arquivo);
     lerArquivoDOT(&grafo , arquivo);
+    inicio = clock();
     algoritmoKruskal(&grafo);
     fim = clock();
     time = (double)(fim - inicio)/CLOCKS_PER_SEC;
-    printf("\n\nTempo de execução do codigo: %lf segundos ou  %lf minutos" , time, time/60 );
+    printf("\n\nTempo de execução do algoritimo do codigo: %lf segundos ou  %lf minutos" , time, time/60 );
     printf("\n\n%d" , grafo->qtVertices);
-    geraArquivoDOT(grafo);
+    geraArquivoDOT(grafo , dot);
     LiberaGrafo(&grafo);
     return 0;
 }
@@ -164,20 +164,21 @@ bool conectarUM(Grafo *g, int v1 , int v2 , int peso){
         g->ListaVertices[v1]->finalVizinho->prox = novo;
         g->ListaVertices[v1]->finalVizinho = novo;
     }
+
     g->ListaVertices[v1]->grau++;
-    g->ListaVertices[v2]->grau++;
     g->ListaVertices[v1]->qtVizinhos++;
+    if (g->direcionado)
+    {
+        g->ListaVertices[v2]->grau++;
+        g->ListaVertices[v2]->qtVizinhos++;
+    }
     return true;
 }
 
 void conectar(Grafo *g, int v1 , int v2 , int peso){
     conectarUM(g, v1, v2, peso);
-    if(!g->direcionado) 
-        if(conectarUM(g, v2, v1, peso))
-        {
-            g->ListaVertices[v1]->grau--;
-            g->ListaVertices[v2]->grau--;
-        }
+    if(!g->direcionado)
+        conectarUM(g, v2, v1, peso );
 }
 
 void inserirConectar(Grafo *g , int v1 , int v2 , int peso){
@@ -195,13 +196,14 @@ bool inserirVertice(Grafo *g , int i){
     return true;
 }
 
-void geraArquivoDOT(Grafo *g){
+void geraArquivoDOT(Grafo *g , char *dot){
     if(g == NULL)
     {
         printf("\n\n [ERRO] -  Grafo não incializado");
         return;
     }
-    FILE *arq = fopen("MeuGrafo.dot" , "w");
+    strcat(dot, ".dot");
+    FILE *arq = fopen(dot , "w");
     Vizinho *atual;
 
     if (arq == NULL)return;
@@ -272,36 +274,18 @@ bool temVertice(Grafo *g, int dado) {
     return (g->ListaVertices[dado] != NULL)?true:false; 
 }
 
-bool deleteVizinho(Vertice *raiz, int del){
-    if (raiz == NULL) return false;
-    
-    Vizinho *ant = NULL , *atual = raiz->comecoVizinho;
-    while (atual != NULL)
-    {
-        if (atual->vizinho->dado == del)
-        {
-            if (ant != NULL)    ant->prox = atual->prox;
-            else raiz->comecoVizinho = NULL;
-            delete atual;
-            return true;
-        }
-        ant = atual;
-        atual = atual->prox;
-    }
-    return false;
+bool menosPesado(Vizinho *a , Vizinho *b){
+    return a->peso < b->peso;
 }
 
-bool menosPesado(Vizinho *a , Vizinho *b){
-    return a < b;
-}
 
 void algoritmoKruskal(Grafo **gr){
     if(*gr == NULL || (*gr)->qtVertices == 0) return; 
 
     Grafo *g = *gr, *novoGrafo = NULL;
     Vizinho **vizinhos , *atual;
-
-    int ind = 0;
+    int *vertices = new int[g->maxVertices];
+    int ind = 0, proxSubGrafo = 0 , qtSubGrafo = 0 , v1 , v2;
     unsigned int maxArestas = 0;
     inicializaGrafo(&novoGrafo, g->maxVertices);
     for (int i = 0; i < g->maxVertices; i++)
@@ -314,7 +298,7 @@ void algoritmoKruskal(Grafo **gr){
     { 
         if (g->ListaVertices[i] != NULL)
         {
-            atual = g->ListaVertices[ind]->comecoVizinho;
+            atual = g->ListaVertices[i]->comecoVizinho;
             while (atual != NULL)
             {
                 vizinhos[ind] = atual;
@@ -322,19 +306,57 @@ void algoritmoKruskal(Grafo **gr){
                 atual = atual->prox;
             }
         }
+        vertices[i] = -1;
     }
     ind = 0;
     std:: sort(vizinhos , vizinhos + maxArestas, menosPesado);
-    while (novoGrafo->qtVertices < g->qtVertices)
+    while (ind < maxArestas && (novoGrafo->qtVertices < g->qtVertices || qtSubGrafo > 1))
     {
-        if(!temVertice(novoGrafo , vizinhos[ind]->vizinho->dado))
+        v1 = vizinhos[ind]->pai->dado;
+        v2 = vizinhos[ind]->vizinho->dado;
+        if (vertices[v1] == -1 || vertices[v2] == -1)
         {
-            inserirConectar(novoGrafo, vizinhos[ind]->pai->dado, vizinhos[ind]->vizinho->dado, vizinhos[ind]->peso);
+            if (vertices[v1] == -1 && vertices[v2] == -1)
+            {
+                vertices[v1] = proxSubGrafo;
+                vertices[v2] = proxSubGrafo;
+                proxSubGrafo++;
+                qtSubGrafo++;
+            }
+            else if (vertices[v1] == -1)
+            {
+                vertices[v1] = vertices[v2];
+            }
+            else
+            {
+                vertices[v2] = vertices[v1];
+            }
+            inserirConectar(novoGrafo , v1 , v2 , vizinhos[ind]->peso);
         }
-        ind++;
+        else if (vertices[v1] != vertices[v2])
+        {
+            int ref;
+            if (vertices[v1] < vertices[v2])
+            {
+                ref = vertices[v2];
+                for (int i = 0; i < novoGrafo->maxVertices; i++)
+                    if(vertices[i] == ref) vertices[i] = vertices[v1];
+            }
+            else if(vertices[v1] > vertices[v2])
+            {
+                ref = vertices[v1];
+                for (int i = 0; i < novoGrafo->maxVertices; i++)
+                    if(vertices[i] == ref) vertices[i] = vertices[v2];
+            }
+            conectar(novoGrafo , v1 , v2 , vizinhos[ind]->peso);
+            qtSubGrafo--;
+        }
+        ind ++;
     }
+    delete []vertices;
     delete []vizinhos;
     LiberaGrafo(&g);
     *gr = novoGrafo;
 }
+
 

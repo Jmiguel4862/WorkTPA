@@ -2,7 +2,7 @@
 #include <cstring>
 #include <ctime>
 #include <algorithm>
-#define TamInit 2000000
+#define TamInit 200000
 
 struct Vertice;
 struct Vizinho;
@@ -11,6 +11,7 @@ struct Vizinho;
 struct Vertice{
     int dado;
     int grau = 0;
+    int qtVizinhos = 0;
     Vizinho *comecoVizinho = NULL;
     Vizinho *finalVizinho = NULL;
 
@@ -18,6 +19,7 @@ struct Vertice{
 struct Vizinho
 {
     int peso;
+    Vertice *pai;
     Vertice *vizinho = NULL;
     Vizinho *prox = NULL;
 };
@@ -25,7 +27,7 @@ struct Vizinho
 struct Grafo{
     Vertice **ListaVertices = NULL;
     bool direcionado = false;
-    int qtVertices;
+    int qtVertices = 0;
     int maxVertices;
 };
 
@@ -49,11 +51,11 @@ int main()
     Grafo *grafo = NULL;
     clock_t inicio, fim;
     double time;
-    char arquivo[] = "g06_denso.dot";
-    inicio = clock();
+    char arquivo[] = "g03_medio.dot";
     inicializaGrafo(&grafo , TamInit);
     printf("\n\n arquivo lido: %s\n\n" , arquivo);
     lerArquivoDOT(&grafo , arquivo);
+    inicio = clock();
     algoritmoPrim(&grafo , 2);
     fim = clock();
     time = (double)(fim - inicio)/CLOCKS_PER_SEC;
@@ -153,6 +155,7 @@ bool conectarUM(Grafo *g, int v1 , int v2 , int peso){
     Vertice *vizinho = g->ListaVertices[v2];
     novo->peso = peso;
     novo->vizinho = vizinho;
+    novo->pai = g->ListaVertices[v1];
     if (atual == NULL)
     {
         g->ListaVertices[v1]->comecoVizinho = novo;
@@ -163,19 +166,21 @@ bool conectarUM(Grafo *g, int v1 , int v2 , int peso){
         g->ListaVertices[v1]->finalVizinho->prox = novo;
         g->ListaVertices[v1]->finalVizinho = novo;
     }
+
     g->ListaVertices[v1]->grau++;
-    g->ListaVertices[v2]->grau++;
+    g->ListaVertices[v1]->qtVizinhos++;
+    if (g->direcionado)
+    {
+        g->ListaVertices[v2]->grau++;
+        g->ListaVertices[v2]->qtVizinhos++;
+    }
     return true;
 }
 
 void conectar(Grafo *g, int v1 , int v2 , int peso){
     conectarUM(g, v1, v2, peso);
-    if(!g->direcionado) 
-        if(conectarUM(g, v2, v1, peso))
-        {
-            g->ListaVertices[v1]->grau--;
-            g->ListaVertices[v2]->grau--;
-        }
+    if(!g->direcionado)
+        conectarUM(g, v2, v1, peso );
 }
 
 void inserirConectar(Grafo *g , int v1 , int v2 , int peso){
@@ -270,25 +275,6 @@ bool temVertice(Grafo *g, int dado) {
     return (g->ListaVertices[dado] != NULL)?true:false; 
 }
 
-bool deleteVizinho(Vertice *raiz, int del){
-    if (raiz == NULL) return false;
-    
-    Vizinho *ant = NULL , *atual = raiz->comecoVizinho;
-    while (atual != NULL)
-    {
-        if (atual->vizinho->dado == del)
-        {
-            if (ant != NULL)    ant->prox = atual->prox;
-            else raiz->comecoVizinho = NULL;
-            delete atual;
-            return true;
-        }
-        ant = atual;
-        atual = atual->prox;
-    }
-    return false;
-}
-
 void algoritmoPrim(Grafo **gr , int ind){
     if(*gr == NULL || (*gr)->qtVertices == 0 || ind >= (*gr)->maxVertices || (*gr)->ListaVertices[ind] == NULL) return; 
     Grafo *g = *gr, *novoGrafo = NULL;
@@ -303,7 +289,6 @@ void algoritmoPrim(Grafo **gr , int ind){
     listaAdicionados[ind] = ind;
     while (concluido < g->qtVertices)
     {
-        //printGrafo(novoGrafo);
         min = NULL;
         for (int i = 0; i < concluido; i++)
         {  
