@@ -13,7 +13,6 @@ struct Vertice{
     int dado;
     int grau = 0;
     int qtVizinhos = 0;
-    bool pintado = false;
     Vizinho *comecoVizinho = NULL;
     Vizinho *finalVizinho = NULL;
 
@@ -21,6 +20,7 @@ struct Vertice{
 struct Vizinho
 {
     int peso;
+    bool pintado = false;
     Vertice *pai;
     Vertice *vizinho = NULL;
     Vizinho *prox = NULL;
@@ -37,7 +37,7 @@ struct Grafo{
 void liberaVertices(Grafo *g , int tamanho);
 void inicializaGrafo(Grafo **gr , int tamanho);
 void LiberaGrafo(Grafo **g);
-bool temVizinho(Vertice *v, Vertice *buscado);
+Vizinho * temVizinho(Vertice *v, Vertice *buscado);
 bool conectarUM(Grafo *g, int v1 , int v2 , int peso);
 void conectar(Grafo *g, int v1 , int v2 , int peso);
 bool inserirVertice(Grafo *g , int c);
@@ -46,24 +46,29 @@ bool temVertice(Grafo *g, int dado);
 Vizinho *menorVizinho(Vertice *raiz);
 void geraArquivoDOT(Grafo *g , char *dot);
 int algoritoDijkstra( Grafo *g, int a , int b, int **disntanciaMinima);
+void printGrafo(Grafo *g);
+bool pintarCaminho(Grafo*g, int *caminho , int qtCaminhos);
+int calcularDisntancia(Grafo*g, int *caminho , int qtCaminhos);
 
 int main()
 {
     Grafo *grafo = NULL;
+    clock_t inicio, fim;
+    double time;
     int *minDist = NULL;
-    int maxMinDist;
-    char arquivo[] = "g01_mini.dot" , dot[] = "menorcaminho";
+    int maxMinDist , origem = 0, destino = 12;
+    char arquivo[] = "g02_pequeno.dot" , dot[] = "menorcaminho";
     inicializaGrafo(&grafo , TamInit);
+    printf("\n\n Lendo arquivo: %s\n\n" , arquivo);
     lerArquivoDOT(&grafo , arquivo);
-    maxMinDist = algoritoDijkstra(grafo, 1, 0 , &minDist);
-    for (int i = 0; i < maxMinDist; i++)
-    {
-        printf("\n\n %d" , grafo->ListaVertices[minDist[i]]->dado);
-        grafo->ListaVertices[minDist[i]]->pintado = true;
-    }
-    
-    geraArquivoDOT(grafo, dot);
+    inicio = clock();
+    maxMinDist = algoritoDijkstra(grafo, origem, destino , &minDist);
+    fim = clock();
+    time = (double)(fim - inicio)/CLOCKS_PER_SEC;
+    printf("\n\n disntancia percorida de %d para %d : %d\n\n" ,origem,destino , calcularDisntancia(grafo, minDist, maxMinDist));
+    printf("\n\nTempo de execução do algoritimo do codigo: %lf segundos ou  %lf minutos" , time, time/60 );
     LiberaGrafo(&grafo);
+    if (minDist == NULL) delete []minDist;
     
     return 0;
 }
@@ -114,21 +119,42 @@ void LiberaGrafo(Grafo **g){
     *g =  NULL; 
 }
 
-bool temVizinho(Vertice *v, Vertice *buscado){
+void printGrafo(Grafo *g){
+    if(g == NULL || g->qtVertices == 0)
+    {
+        printf("\n\n-> Grafo Vazio ou inesitente.\n\n");
+        return;
+    }
+    Vizinho *atual;
+    printf("\n\nAPRESENTAÇÃO DOS DADOS DO GRAFO\n");
+    for(int i = 0; i < g->maxVertices; i++)
+        if(g->ListaVertices[i] != NULL)
+        {
+            atual = g->ListaVertices[i]->comecoVizinho;
+            printf("\n %d) Vertice: %d -- Seus Vizinhos: " ,i+1, g->ListaVertices[i]->dado);
+            while (atual != NULL)
+            {
+                printf("-> %d distancia: %d " , atual->vizinho->dado, atual->peso);
+                atual = atual->prox;
+            }
+        }
+}
+
+Vizinho* temVizinho(Vertice *v, Vertice *buscado){
     if(v == NULL || buscado == NULL)
-        return false;
+        return NULL;
     Vizinho *atual = v->comecoVizinho;
     while (atual != NULL)
     {
         if (atual->vizinho == buscado)
-            return true;    
+            return atual;    
         atual = atual->prox;
     }
-    return false;
+    return NULL;
 }
  
 bool conectarUM(Grafo *g, int v1 , int v2 , int peso){
-    if(temVizinho(g->ListaVertices[v1], g->ListaVertices[v2]) )
+    if(temVizinho(g->ListaVertices[v1], g->ListaVertices[v2]) != NULL)
         return false;
     Vizinho *atual = g->ListaVertices[v1]->comecoVizinho , *novo = new Vizinho;
     Vertice *vizinho = g->ListaVertices[v2];
@@ -239,12 +265,12 @@ void geraArquivoDOT(Grafo *g , char *dot){
             {
                 if(g->direcionado)
                 {
-                    fprintf(arq, "  %d -> %d [weight=%d, label =\"%d\"%s];\n", g->ListaVertices[i]->dado, atual->vizinho->dado, atual->peso, atual->peso , (g->ListaVertices[i]->pintado)?pintar:""); 
+                    fprintf(arq, "  %d -> %d [weight=%d, label =\"%d\"%s];\n", g->ListaVertices[i]->dado, atual->vizinho->dado, atual->peso, atual->peso , (atual->pintado)?pintar:""); 
                 }
                 else 
                 {
                     if(atual->vizinho->dado > i)
-                        fprintf(arq, "  %d -- %d [weight=%d, label =\"%d\"%s];\n", g->ListaVertices[i]->dado, atual->vizinho->dado, atual->peso, atual->peso , (g->ListaVertices[i]->pintado)?pintar:""); 
+                        fprintf(arq, "  %d -- %d [weight=%d, label =\"%d\"%s];\n", g->ListaVertices[i]->dado, atual->vizinho->dado, atual->peso, atual->peso , (atual->pintado)?pintar:""); 
                 }
                 atual = atual->prox;
             }      
@@ -324,4 +350,50 @@ int algoritoDijkstra( Grafo *g, int a , int b , int **disntanciaMinima){
     delete [] situacao;
 
     return j;
+}
+
+int calcularDisntancia(Grafo*g, int *caminho , int qtCaminhos){
+    if (g == NULL || g->qtVertices == 0|| qtCaminhos == 0)return 0;
+    
+    Vizinho *atual;
+    int total = 0;
+
+    for (int i = 0; i < (qtCaminhos-1); i++)
+    {
+        atual = g->ListaVertices[caminho[i]]->comecoVizinho;
+        while (atual != NULL)
+        {
+            if (atual->vizinho->dado == caminho[i+1])
+            {
+                total += atual->peso;
+                break;
+            }
+            atual = atual->prox;
+        }
+        if (atual == NULL) return -1;
+    }
+    return total;
+}
+
+bool pintarCaminho(Grafo*g, int *caminho , int qtCaminhos){
+    if (g == NULL || g->qtVertices < 1 || caminho == NULL || qtCaminhos == 0) return false;
+
+    Vizinho *atual;
+    for (size_t i = 0; i < (qtCaminhos-1); i++)
+    {
+        atual = g->ListaVertices[caminho[i]]->comecoVizinho;
+        while (atual != NULL)
+        {
+            if (atual->vizinho->dado == caminho[i+1])
+            {
+                atual->pintado = true;
+                if (!g->direcionado)
+                    temVizinho(atual->vizinho, g->ListaVertices[caminho[i]])->pintado = true;
+                break;
+            }
+            atual = atual->prox;
+        }
+        if (atual == NULL) return false;
+    }
+    return true;
 }

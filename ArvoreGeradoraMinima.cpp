@@ -507,7 +507,7 @@ void lerArquivoDOT(Grafo **g , char*arquivo){
 }
 
 void algoritmoPrim(Grafo **gr , int ind){
-    if(*gr == NULL || (*gr)->qtVertices == 0 || ind >= (*gr)->maxVertices || (*gr)->ListaVertices[ind] == NULL) return; 
+    if(*gr == NULL || (*gr)->direcionado || (*gr)->qtVertices == 0 || ind >= (*gr)->maxVertices || (*gr)->ListaVertices[ind] == NULL) return; 
     Grafo *g = *gr, *novoGrafo = NULL;
     inicializaGrafo(&novoGrafo, g->maxVertices);
     Vizinho *min , *atual;
@@ -557,7 +557,7 @@ bool menosPesado(Vizinho *a , Vizinho *b){
 }
 
 void algoritmoKruskal(Grafo **gr){
-    if(*gr == NULL || (*gr)->qtVertices == 0) return; 
+    if(*gr == NULL || (*gr)->direcionado || (*gr)->qtVertices == 0) return; 
 
     Grafo *g = *gr, *novoGrafo = NULL;
     Vizinho **vizinhos , *atual;

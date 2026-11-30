@@ -51,7 +51,7 @@ int main()
     Grafo *grafo = NULL;
     clock_t inicio, fim;
     double time;
-    char arquivo[] = "g03_medio.dot";
+    char arquivo[] = "arquivos/g05_muito_grande.dot";
     inicializaGrafo(&grafo , TamInit);
     printf("\n\n arquivo lido: %s\n\n" , arquivo);
     lerArquivoDOT(&grafo , arquivo);
