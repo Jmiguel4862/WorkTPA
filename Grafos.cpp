@@ -18,6 +18,7 @@ struct Vertice{
     int dado;
     int grau = 0;
     int qtVizinhos = 0;
+    int cor;
     bool pintado = false;
     Vizinho *comecoVizinho = NULL;
     Vizinho *finalVizinho = NULL;
@@ -71,27 +72,23 @@ void algoritmoPrim(Grafo **gr , int ind);
 void algoritmoKruskal(Grafo **gr);
 int algoritoDijkstra( Grafo *g, int **disntanciaMinima);
 bool pintarCaminho(Grafo*g, int *caminho , int qtCaminhos);
+void backtracking(Grafo *g,int *cores, int *minColor,int k = 0, int mColor = 0);
+int dsatur(Grafo *g);
 
 //FUNÇÕES AUXILIARES
 void cleanBuffer(){
-    /*
-    Verifica se tem alguam coisa no baffer se não tiver o usuario e obrigado a aperta enter para sair do clean buffer, validos para quando o programador usa o scanf
-    */
+    //Verifica se tem alguam coisa no baffer se não tiver o usuario e obrigado a aperta enter para sair do clean buffer, validos para quando o programador usa o scanf
     char c;
     while ((c = getchar()) != '\n' && c !=  EOF);
 }
 void cleanBuffer(char *s , int max){
-    /*
-    cleanBuffer modificado com a sobrecarga para especificamente strings, se string esta no seu tamanho maximo ele verifica o buffer e limpa mais se ela tiver no limite o usario teria que aperta enter para sair
-    */
+    //CleanBuffer modificado com a sobrecarga para especificamente strings, se string esta no seu tamanho maximo ele verifica o buffer e limpa mais se ela tiver no limite o usario teria que aperta enter para sair
     int tam =strlen(s) - 1;// ultimo indice
     if (s[tam] == '\n') s[tam] = '\0';// se ela tiver não tiver cheia e tiver um '\n' no meio da string ele substitui pelo '\0
     else if (tam == max) cleanBuffer();// se passo ou esta no maximo ela limpa o buffer
 }
 bool letInt(int &n){
-    /*
-    Verifica se o int e valida ou não
-    */
+    // Verifica se o int e valida ou não
     if (scanf("%d" , &n) != 1)// se o scanf não retorna corretamente ele limpa o '\n' e retorn false
     {
         cleanBuffer();
@@ -132,6 +129,8 @@ void menu(){
         printf("\n7-> Gera PRIM");
         printf("\n8-> Gera KRUSKAL");
         printf("\n9-> Encontrar Caminho Minimo");
+        printf("\n10-> Colorir grafo (Backtracking)");
+        printf("\n11-> Colorir grafo (Dsatur)");
         printf("\n0-> sair");
         printf("\nEscolhe: ");
         if (!letInt(op)) op = -1;
@@ -139,47 +138,81 @@ void menu(){
         {
         case 1:
             inicializaGrafo(&grafo, TamInit);
+            printf("\n\n REINICALIZADO/INICIALIZADO COM SUCESSO !!");
             break;
         case 2:
             preencherGrafo(grafo , getDadosGrafo());
+            printf("\n\n PREENCHIDO COM SUCESSO !!");
             break;
         case 3:
             conectandoVertices(grafo);
+            printf("\n\n CONECTADO COM SUCESSO !!");
             break;
         case 4:
             geraArquivoDOT(grafo);
+            printf("\n\n GERAÇÃO CONCLUIDA COM SUCESSO !!");
             break;
         case 5:
             lerArquivoDOT(&grafo);
+            printf("\n\n LEITURA CONCLUIDA COM SUCESSO !!");
             break;
         case 6:
             printGrafo(grafo);
             break;
         case 7:
             algoritmoPrim(&grafo, intRand(grafo->qtVertices-1));
+            printf("\n\n CONCLUIDO COM SUCESSO !!");
             break;
         case 8:
             algoritmoKruskal(&grafo);
+            printf("\n\n CONCLUIDO COM SUCESSO !!");
             break;
         case 9:
             if(caminhoInds != NULL) delete []caminhoInds;
             qtIndsCaminhos = algoritoDijkstra(grafo, &caminhoInds);
             pintarCaminho(grafo, caminhoInds,qtIndsCaminhos);
-            printf("\n%d" , qtIndsCaminhos);
+            printf("\n\n CONCLUIDO COM SUCESSO !!");
+            break;
+        case 10:
+            if (grafo->qtVertices < 100 && grafo != NULL && grafo->qtVertices > 0)
+            {
+                caminhoInds = new int[grafo->qtVertices];
+                qtIndsCaminhos = INT_MAX;
+                for(int i = 0; i < grafo->qtVertices;i++) caminhoInds[i] = -1;
+                backtracking(grafo, caminhoInds, &qtIndsCaminhos);
+                printf("\n\n CONCLUIDO COM SUCESSO !!");
+                delete []caminhoInds;
+            }
+            else
+            {
+                printf("\n\n [ERRO] - ERRO AO GERA COLORAÇÃO EXATA");
+            }
+            break;
+        case 11:
+            if (grafo != NULL || grafo->qtVertices < 1)
+            {
+                dsatur(grafo);
+                printf("\n\n CONCLUIDO COM SUCESSO !!");
+            }
+            else
+            {
+                printf("\n\n [ERRO] - ERRO AO GERA COLORAÇÃO HEURIDICA");
+            }
             break;
         case 0:
-            break;
+                break;
         default:
             break;
         }
-         printf("\n\n\n Precione qualquer teclar para seguir");
+        printf("\n\n\n Precione qualquer teclar para seguir");
         system("pause");
     } while (op != 0);
     LiberaGrafo(&grafo);
     if(caminhoInds != NULL) delete []caminhoInds;
 }
 
-void liberaVertices(Grafo *g , int tamanho){// libera os vizinhos e os vertices da lista encadeada de vertices
+void liberaVertices(Grafo *g , int tamanho){
+    //Libera os vizinhos e os vertices da lista encadeada de vertices
     Vizinho *del, *atual;
     for(int i  = 0; i < g->maxVertices;i++)
     {
@@ -201,9 +234,7 @@ void liberaVertices(Grafo *g , int tamanho){// libera os vizinhos e os vertices 
 }
 
 void inicializaGrafo(Grafo **gr , int tamanho){
-    /*
-    Reinializa o grafo caso 
-    */
+    // Reinializa o grafo caso 
     if (*gr == NULL)
     {
         Grafo *temp;// chama um variavel auxilia para facilitar a escrita sem precisar ficar escrevendo (*gr)
@@ -221,9 +252,7 @@ void inicializaGrafo(Grafo **gr , int tamanho){
 }
 
 void LiberaGrafo(Grafo **g){
-    /*
-    libera o grafo todo
-    */
+    //Libera o grafo todo
     if(*g ==  NULL) return; 
     liberaVertices(*g , (*g)->maxVertices);
     delete [](*g)->ListaVertices;// libera a lista de vestices
@@ -232,16 +261,12 @@ void LiberaGrafo(Grafo **g){
 }
  
 int intRand(int num){
-    /*
-    returna um aleatoria entre 0 e num(desconsiderando num)
-    */
+    //Returna um aleatoria entre 0 e num(desconsiderando num)
     return (rand() % num);
 }
 
 void printGrafo(Grafo *g){
-    /*
-    printa o granfo
-    */
+    //Printa o granfo
     if(g == NULL || g->qtVertices == 0)// se grafo nulo ou nenhum vertice alocado
     {
         printf("\n\n-> Grafo Vazio ou inesitente.\n\n");
@@ -263,9 +288,7 @@ void printGrafo(Grafo *g){
 }
 
 Vizinho* temVizinho(Vertice *v, Vertice *buscado){
-    /*
-    função verifica se existe vizinho no parametro "v" e retorn o vizinho se não returna nulo
-    */
+    //função verifica se existe vizinho no parametro "v" e retorn o vizinho se não returna nulo
     if(v == NULL || buscado == NULL)// verica se os parametros existem
         return NULL;
     Vizinho *atual = v->comecoVizinho;
@@ -279,9 +302,7 @@ Vizinho* temVizinho(Vertice *v, Vertice *buscado){
 }
 
 int proximoVerticeIncompleto(Grafo *g , int atual){
-    /*
-    função se encontra o proximo vertice incompleto retorna seu indice se não retorna -1;
-    */
+    //função se encontra o proximo vertice incompleto retorna seu indice se não retorna -1;
     if(g == NULL) return -1;
     int alvo = intRand(g->qtVertices) , init = alvo;
     for (; alvo < g->qtVertices; alvo++)
@@ -289,20 +310,22 @@ int proximoVerticeIncompleto(Grafo *g , int atual){
             return alvo;
             /*
             
-            1 -  A primeira condição veridica se ele não ta apontando para ele mesmo
+            1 -  A primeira condição verifica se ele não ta apontando para ele mesmo
             2 - A sungunda condição verifica se ele ja tem esse vizinho que esta sendo analizado
             3 -  A terceira condição verifica se vizinho ja atingiu o nivel necessario do grau regular 
 
-            Se todos as condições forem concluidas significa que e o ainda tem verteces incompletos no grafo nos indices mais a frente.
+            Se todos as condições forem concluidas significa que e o ainda tem vertices incompletos no grafo nos indices mais a frente.
 
             */ 
+    
+    // Volta ao ponto de partida antes do ultimo for e pula o que ja foi vizitado.
     alvo = init - 1;
+    
+    //Mesma logica do outro so que esse ao inves de ir para +1 ele faz o contrario e vai -1 para traz
     for (; alvo >= 0 ; alvo--)
-        if (alvo != atual && temVizinho(g->ListaVertices[atual] , g->ListaVertices[alvo]) == NULL && g->ListaVertices[alvo]->grau < g->grauRegular)
+        if (temVizinho(g->ListaVertices[atual] , g->ListaVertices[alvo]) == NULL && g->ListaVertices[alvo]->grau < g->grauRegular)
             return alvo; 
-            /*
-            Mesma logica do outro so que esse ao inves de ir para +1 indece a frente ele faz o contrario e vai -1 para traz
-            */
+            
     return -1;
 }
  
@@ -323,9 +346,9 @@ void preencherGrafo(Grafo *g , DadosGrafo *dg){
     g->direcionado = dg->direcionado;
     g->grauRegular = dg->grauRegular;
 
-    //Enserir os vertices com base na quantidade dos vertices em dg
+    //Inserir os vertices com base na quantidade dos vertices em dg
     for(int i = 0; i < dg->qtVertices;i++)
-        inserirVertice(g, i);//Obs: como inserir ja adicionar +1 a qtVertices a cada inserção não e necessario dar g->qtVertices = dg->qtVertices
+        inserirVertice(g, i);//Obs: como inserir ja adicionar +1 a qtVertices a cada inserção, não e necessario dar g->qtVertices = dg->qtVertices
 
    if(g->grauRegular > -1)// se tiver valor regula > -1 ele todos os vertices teram o mesmo numero de vertices dentro do limite
    {
@@ -336,7 +359,7 @@ void preencherGrafo(Grafo *g , DadosGrafo *dg){
                 /*
                 O programa vai continua se:
                 1 - Se este vertice não atingiu o grau regular
-                2 - Se existe alguem para o qual ele pode se conectar e alvo vai recebr o indice desse vertice
+                2 - Se existe alguem para o qual ele pode se conectar e alvo vai receber o indice desse vertice
                 */
                 peso = intRand(500) + 1;
                 conectar(g, i , alvo, peso);// Conexão estabelecida
@@ -345,14 +368,11 @@ void preencherGrafo(Grafo *g , DadosGrafo *dg){
    }
    else// se não for um grau regular
    {
-        /*
-            FaltaNV : Recebe a quantidade de vizinhos/conexões que esse grafo vai ter atraves 
-                      do calculo n(n-1) para grafos direcionados e n(n-1)/2 para grafos não
-                      direcionados, porem eu modifiquei multiplicando n(n-1) ou n(n-1)/2 pela
-                      fração de porcentagem preengida, p/100 aonde p e o valor inteiro da
-                      porcentagem depois eu simplifiquei a função e para realizar a conta 
-                      em uma linha só.
-            line : Recebe de aonde vai partir essa conexão.
+        /* 
+        FaltaNV: total de conexões/vizinhos a gerar (n*(n-1) direcionado ou n*(n-1)/2 não direcionado),
+        ajustado pela fração de preenchimento p/100 (p = porcentagem inteira) em expressão única.
+        
+        line: vértice de origem de onde partirá a conexão 
         */
         int FaltaNV = (dg->qtVertices*(dg->qtVertices-1) * dg->preenchimentoArestas)/(((dg->direcionado)?1:2)*100);
         int line;
@@ -430,9 +450,7 @@ DadosGrafo* getDadosGrafo(){
 }
 
 void conectandoVertices(Grafo *g){
-    /*
-    função para receber dados do usuario e os validar
-    */
+    //função para receber dados do usuario e os validar
     if (g == NULL || g->qtVertices == 0)
         return;
     int v1 , v2 , peso;
@@ -453,22 +471,19 @@ void conectandoVertices(Grafo *g){
 }
  
 bool conectarUM(Grafo *g, int v1 , int v2 , int peso){
-    /*
-    Conecta apernas um vizinho "v1" a "v2" e retorn se deu certo ou não.
-    Obs: essa função sozinha so da conta de grafos direcionais.
+    /* 
+    Conecta "v1" a "v2" (apenas um sentido) e retorna se teve sucesso;
+    sozinha cobre apenas grafos direcionados
     */
     if(temVizinho(g->ListaVertices[v1], g->ListaVertices[v2]) != NULL)// verifica se "v1" ja está conectado a "v2";
         return false;
-    /*
-    atual : Atual recebe o inicio da lista encadeada de "v1"
-    novo : E instanciado com um novo vizinho
-    vizinho : So existe para facilitar a escrita
-    */
+    // atual: aponta para o início da lista encadeada de vizinhos de "v1"
+    // novo: novo nó de vizinho criado/alocado
     Vizinho *atual = g->ListaVertices[v1]->comecoVizinho , *novo = new Vizinho;
+    // vizinho: atalho/referência para facilitar a escrita no código
     Vertice *vizinho = g->ListaVertices[v2];
-    /*
-    instanciando os valores a novo;
-    */
+
+    //instanciando os valores a "novo";
     novo->peso = peso;
     novo->vizinho = vizinho;
     novo->pai = g->ListaVertices[v1];
@@ -488,18 +503,10 @@ bool conectarUM(Grafo *g, int v1 , int v2 , int peso){
     g->ListaVertices[v1]->qtVizinhos++;// incremente na quantidade de vizinhos
     if (g->direcionado && temVizinho(g->ListaVertices[v2] , g->ListaVertices[v1]) == NULL)
     {
-        /*
-        Validando se vai ter a necesidade de incrementar o destino "v2":
-        1 - Se grafo direcioando;
-        2 - Se este vizinho não existe v1 em v2;
-        Por que ?
-        Se o grafo for direcionado vou ter a necesidade de usar o conectaUM duas vezes 
-        uma vez para os dois, então eles ja vão se encremente naturalmente, a segunda 
-        condição esta ligado a condição pelo o que eu entendi grau e tudo que sai e 
-        entra no vertice, por isso  se v1 não existe em v2 logo o grau de v2 não 
-        foi atualizado se existe segnifica que alguem ja se conecto nele e atualizo
-        o grau dele por ele.
-        */
+       /* 
+       Incrementa o grau/contador de "v2" apenas se o grafo for direcionado ou se ainda
+       não existir aresta de "v1" para "v2" (evita contar duas vezes em grafo não direcionado) 
+       */
         g->ListaVertices[v2]->grau++;
         g->ListaVertices[v2]->qtVizinhos++;
     }
@@ -507,26 +514,20 @@ bool conectarUM(Grafo *g, int v1 , int v2 , int peso){
 }
 
 void conectar(Grafo *g, int v1 , int v2 , int peso){
-    /*
-    Conecta e faz a administração de conectaUM para grafos direcionados e não direcionados.
-    */
+    //Conecta e faz a administração de conectaUM para grafos direcionados e não direcionados.
     conectarUM(g, v1, v2, peso);
     if(!g->direcionado)// se não direcionado ele conecta o v2 a v1;
         conectarUM(g, v2, v1, peso );
 }
 
 bool temVertice(Grafo *g, int dado) {
-    /*
-    Verifica se esse vertice existe com base no dado que e passado.
-    */
+    //Verifica se esse vertice existe com base no dado que e passado.
     if (g == NULL || g->qtVertices == 0 || dado >= g->maxVertices) return false;
     return (g->ListaVertices[dado] != NULL)?true:false;// Acessa diretamente o indice
 }
 
 bool inserirVertice(Grafo *g , int i){
-    /*
-    Insere no grafo g e vai na lista de vertices e enserir no indice "i" um novo vertice
-    */
+    //Insere no grafo g e vai na lista de vertices e enserir no indice "i" um novo vertice
     if (g == NULL || i >= g->maxVertices || g->qtVertices >= g->maxVertices || temVertice(g, i))
         return false;
     g->ListaVertices[i] =  new Vertice;
@@ -536,19 +537,18 @@ bool inserirVertice(Grafo *g , int i){
 }
 
 void inserirConectar(Grafo *g , int v1 , int v2 , int peso){
-    /*
-    Verifica se os parametros "v1" e "v2" existes se eles não existem eles os enserir
-    se ocorrer qualquer problema nesse processo ele retorna. Depois ele conectar os 
-    indices v1 e v2.
-    */
+   /*
+   Garante que v1 e v2 existam no grafo (inserindo se faltar; encerra se falhar)
+   e então cria a conexão entre eles com o peso informado.
+   */
     if(!temVertice(g , v1) && !inserirVertice(g, v1)) return;
     if(!temVertice(g , v2) && !inserirVertice(g, v2)) return;
     conectar(g, v1, v2, peso);
 }
 
 void geraArquivoDOT(Grafo *g){
-    if(g == NULL)
-    {
+if(g == NULL)
+{
         printf("\n\n [ERRO] -  Grafo não incializado");
         return;
     }
@@ -557,15 +557,29 @@ void geraArquivoDOT(Grafo *g){
     
     Vizinho *atual;
     char pintar[50];// Strings para pintar os caminhos
-    strcpy(pintar, "color=\"#FF0000\"");// Primeiro modo e para apenas pintas os vertices que fazem parte do caminho
+    unsigned int h1, h2, h3;
 
     if(g->direcionado) fprintf( arq,"digraph MeuGrafo {\n");
     else fprintf( arq,"graph MeuGrafo {\n");
-
+    fprintf( arq,"  node [style=filled];\n");
 
     for(int i = 0; i < g->maxVertices; i++)// pinta os vertices que fazem parte do caminho
-        if (g->ListaVertices[i] != NULL && g->ListaVertices[i]->pintado)
-            fprintf( arq, "  %d [%s];\n" , g->ListaVertices[i]->dado, pintar);
+        if (g->ListaVertices[i] != NULL)
+        {
+            if (g->ListaVertices[i]->cor > -1)
+            {
+               h1 = 353 * (g->ListaVertices[i]->cor+1) % 256;
+               h2 = 457 * (g->ListaVertices[i]->cor +1) % 256;
+               h3 = 191 * (g->ListaVertices[i]->cor +1) % 256;
+               snprintf(pintar,50,"[fillcolor = \"#%02X%02X%02X\"]",h1, h2, h3);
+            }
+            else 
+            {
+                strcpy(pintar, "");
+            }
+            fprintf( arq, "  %d %s;\n" , g->ListaVertices[i]->dado, pintar);
+        }    
+
 
     strcpy(pintar , ", color=\"#FF0000\"");// Primeiro modo e para apenas pintas os conexões que fazem parte do caminho.
     for(int i = 0; i < g->maxVertices; i++)
@@ -599,9 +613,7 @@ void lerArquivoDOT(Grafo **g){
         return;
     }
 
-    /*
-    Esta parte dd função e apenas para ler a entrada do usuario, qual arquivo ele quer ler.
-    */
+    // RECEBENDO ENTRADAS DO USUARIO
     char arquivo[200];
     printf("\n\n Qual arquivo e para ler: ");
     fgets(arquivo, TamStr, stdin);
@@ -618,12 +630,6 @@ void lerArquivoDOT(Grafo **g){
     
     char line[400];// esta string e para ler a linha e dela extrair seus dados.
     char primeiraLinha[200];//apenas para ler o nome do grafo que pode ser iregular.
-    /*
-    peso : E o peso do caminho;
-    num: Apenas para guarda um valor;
-    v1 : A ponta da esquerda da conexão;
-    v2 : A ponta da direita da conexão.
-    */
     int peso , num , v1 , v2;
     while(fgets(line , 400 , arq) != NULL && strcmp(line, "}\n") != 0)// enquanto tiver proxima linha ou line for igual a }
     {
@@ -652,40 +658,26 @@ void lerArquivoDOT(Grafo **g){
 }
 
 void algoritmoPrim(Grafo **gr , int ind){
-    /*
-    O algoritmo de Prim gera uma árvore geradora mínima a partir de um vértice inicial.
-    A cada passo, ele olha os vizinhos dos vértices que já estão na árvore e busca a aresta 
-    de menor peso que leve a um vértice ainda não visitado. Em seguida, adiciona esse novo 
-    vértice e a aresta escolhida à árvore. O processo se repete até que todos os vértices 
-    do grafo original estejam conectados.
+    /* 
+    Gera uma árvore geradora mínima (MST) a partir de um vértice inicial: a cada passo,
+    escolhe a aresta de menor peso que liga um vértice já na árvore a outro ainda não
+    visitado, adicionando ambos até conectar todos os vértices do grafo. 
     */
     if(*gr == NULL || (*gr)->direcionado || (*gr)->qtVertices == 0 || ind >= (*gr)->maxVertices || (*gr)->ListaVertices[ind] == NULL) return; 
     
-    /*
-    *g : apenas para simplficar o codigo.
-    *novoGrafo : vai receber a arvore minima
-    */
-
+    //*g : apenas para simplficar o codigo.
+    //*novoGrafo : vai receber a arvore minima
     Grafo *g = *gr, *novoGrafo = NULL;
     inicializaGrafo(&novoGrafo, g->maxVertices);
 
-    /*
-    atual : vizinhos que o codigo esta atualmente
-
-    min : o menor vizinho até aonde atual verifico.
-    
-    concluido : Quantidade de vertices concluidos, ele assumi 1 por que a origem ja e computada na conta.
-
-    *listaConcluido : vai guardar todos os que foram adiconados no novo grafo, mas sua função 
-    principal e poder checar os vizinhso de todos que ja estão no grafo para checara o menor 
-    vizinho que esta conectado a um vertice que não esta no novo grafo.
-    
-    *listaAdicionados : Tem uma função mais simples de conferencia, campo em especifico tiver marcado
-    como 'false' que dizer que o vertice em questão não foi adicionado ao novo grafo ainda.
-    */
+    // atual: vizinho/aresta analisado no momento
+    // min: menor peso/vizinho encontrado até agora pelo percurso atual
     Vizinho *min , *atual;
+    // concluido: quantidade de vértices já na árvore (começa em 1 contando a origem)
     int concluido = 1;
+    // listaConcluido: guarda os vértices já na árvore para buscar a menor aresta para fora dela
     int *listaConcluidos = new int[g->maxVertices];
+    // listaAdicionados: indica se o vértice já entrou na árvore (false = ainda não adicionado)
     bool *listaAdicionados = new bool[g->maxVertices];
 
     // inicializar todos os campos como se não tivesem entrado no grafo ainda.
@@ -749,6 +741,11 @@ bool menosPesado(Vizinho *a , Vizinho *b){
 }
 
 void algoritmoKruskal(Grafo **gr){
+   /*
+   Ordena as arestas por peso crescente e, a cada passo, adiciona a menor aresta
+   que liga dois subgrafos/conjuntos diferentes sem formar ciclo, unindo-os até
+   conectar todos os vértices em uma árvore geradora mínima (MST). 
+   */
     if(*gr == NULL || (*gr)->direcionado || (*gr)->qtVertices == 0) return; 
 
     // g: grafo original de entrada
@@ -774,8 +771,9 @@ void algoritmoKruskal(Grafo **gr){
 
     for (int i = 0; i < g->maxVertices; i++)
     { 
-        /*
-        Este 'for' vai por dentro da lista 'vizinhos' todas as arestas que tem dentro do grafo antigo.
+        /* 
+        Percorre todas as arestas/vizinhos do grafo original, adicionando as arestas dentro 
+        da lista de "vizinhos".
         */
         if (g->ListaVertices[i] != NULL)
         {
@@ -792,8 +790,10 @@ void algoritmoKruskal(Grafo **gr){
     ind = 0;
     std:: sort(vizinhos , vizinhos + maxArestas, menosPesado);// Ordena os vizinhos da lista de "vizinhos" do menor para o maior 
 
-    /* Continua enquanto houver arestas disponíveis (ind < maxArestas)
-    e o novo grafo ainda não tiver todos os vértices ou ainda formar mais de um subgrafo */
+    /* 
+    Continua enquanto houver arestas disponíveis (ind < maxArestas)
+    e o novo grafo ainda não tiver todos os vértices ou ainda formar mais de um subgrafo 
+    */
     while (ind < maxArestas && (novoGrafo->qtVertices < g->qtVertices || qtSubGrafo > 1))
     {
         v1 = vizinhos[ind]->pai->dado;
@@ -805,11 +805,11 @@ void algoritmoKruskal(Grafo **gr){
 
             if (vertices[v1] == -1 && vertices[v2] == -1)
             {
-                // Se nem um dos dois foram alocados em um subGrafo exitente
-                // Os dois vão ser atrelados ao mesmo subGrafo
+                // Se nenhum dos dois foram alocados em um subGrafo exitente
+                // Os dois vão ser atrelados a um novo subGrafo
                 vertices[v1] = proxSubGrafo;
                 vertices[v2] = proxSubGrafo;
-                //Proximo subgrafo vai para o pro
+                //Proximo subgrafo vai para o proximo
                 proxSubGrafo++;
                 qtSubGrafo++;
             }
@@ -825,36 +825,33 @@ void algoritmoKruskal(Grafo **gr){
             {
                 vertices[v2] = vertices[v1];
             }
-            //Inserir v1 ou v2 se necessario, conecta os dois.
+            //Inserir v1 ou v2 se necessario e conecta os dois.
             inserirConectar(novoGrafo , v1 , v2 , vizinhos[ind]->peso);
         }
          // Se os dois ja estiverem em um subgrafo e v1 e v2 forem de subgrados diferentes
         else if (vertices[v1] != vertices[v2])
         {
-            // ref: valor ou subgrafo na lista de vértices que será substituído
-            // transform: novo valor ou subgrafo que substitui onde encontrar "ref"
-            int ref , tranform;
-            /*
-            Este 'else if' vai ver quem e subgrafo de menor categoria se e v1 ou v2, dentro da lista de vertices,
-            entra no for para o mudar a catergoria do para o de categoria menor. Ex.: {0, 1, -1, 1, 0} ->
-            {0, 0, -1, 0, 0}.
+            int maior , menor;
+            /* 
+            Define que o subgrafo menor ("maior") será substituído pelo maior ("menor"),
+            ex.: {0, 1, -1, 1, 0} -> {0, 0, -1, 0, 0} ao unificar 1 em 0 
             */
             if (vertices[v1] < vertices[v2])
             {
-                ref = vertices[v2];
-                tranform = vertices[v1];
+                maior = vertices[v2];
+                menor = vertices[v1];
             }
             else if(vertices[v1] > vertices[v2])
             {
-                ref = vertices[v1];
-                tranform = vertices[v2];
+                maior = vertices[v1];
+                menor = vertices[v2];
             }
             for (int i = 0; i < novoGrafo->maxVertices; i++)
-                    if(vertices[i] == ref) vertices[i] = tranform;
+                    if(vertices[i] == maior) vertices[i] = menor;
 
             /*
-            Faz a conexão simples entre os dois sem inserir por que os dois ja existem, depois decrementa a
-            quantidade de subgrafos pois um subgrafor da lista agora foi extendido a outro e não existe mais.
+            Liga dois vértices de subgrafos distintos já existentes e diminui a contagem
+            de subgrafos, pois os dois conjuntos passam a formar um só 
             */
 
             conectar(novoGrafo , v1 , v2 , vizinhos[ind]->peso);
@@ -870,7 +867,7 @@ void algoritmoKruskal(Grafo **gr){
     *gr = novoGrafo;// APONTA O GRAFO PRINCIPAL PARA O NOVO GRAFO
 }
 
-int algoritoDijkstra( Grafo *g, int **disntanciaMinima){
+int algoritoDijkstra( Grafo *g, int **distanciaMinima){
     if (g == NULL || g->qtVertices < 2 || g->direcionado) return 0;
     
     int a , b; 
@@ -937,12 +934,10 @@ int algoritoDijkstra( Grafo *g, int **disntanciaMinima){
             atualVizinho = atualVizinho->prox;
         }
     
-        /*
-        Tenta encontra um vertice com distancia menor que "min" que não tenha sido 
-        verificado ainda, quando encontra ele atualiza o min e prox para esse proximo caminho 
-        a seguir, caso ele passa por todos e todos os caminhos estejam iguais a min conforme foram
-        inicializados "prox" permanecesa como '-1' e isso sinaliza ao programa que não tem caminho
-        possivel até o destino.
+        /* 
+        Busca o próximo vértice não visitado ('n') com menor distância acumulada;
+        se não achar nenhum alcançável (prox continua -1), encerra sem caminho
+        ja que todos os 'ints' da tabela "distancia" = "min". 
         */
         for (int i = 0; i < g->maxVertices; i++)
             if (situacao[i] == 'n' && distancia[i] < min)
@@ -951,55 +946,172 @@ int algoritoDijkstra( Grafo *g, int **disntanciaMinima){
                 prox = i;
             }
         if (prox == -1) return 0;
-
+        // Assume o vertice atual como verificado 'v' na tabela de "situação"
         situacao[indAtual] =  'v';
+        // Vai para o proximo("prox") vertice para verfica seus possiveis caminhos.
         atualVertice = g->ListaVertices[prox];
     }
+    /*
+    Após calcular as distâncias e o caminho anterior de cada vértice,
+    reconstrói o caminho do destino até a origem em "distanciaMinimaDesc"
+    e depois inverte para salvar na ordem certa em "distanciaMinima".
+    */
     int i = 0 , j = 0;
-    if(atualVertice == destinoVertice) 
-    {
-        distanciaMinimaDesc =  new int[g->qtVertices];
-    
-        while (origem[atualVertice->dado] != NULL){
-            distanciaMinimaDesc[i] = atualVertice->dado;
-            i++;
-            atualVertice =  origem[atualVertice->dado];
-        }
-        distanciaMinimaDesc[i++] = a;
-        *disntanciaMinima = new int[i];
-        while (i > 0)
-            (*disntanciaMinima)[j++] = distanciaMinimaDesc[--i];
+    distanciaMinimaDesc =  new int[g->qtVertices];// aloca memoria mais que necessaria em distanciaMinimaDesc
+
+    //Começa no destino, salva o vértice no vetor e volta pelo anterior ("origem") até a origem(com origem 'NULL').
+    while (origem[atualVertice->dado] != NULL){
+        distanciaMinimaDesc[i] = atualVertice->dado;
+        i++;// encremeta i para saber exatamente quantos vertices tem no caminho.
+        atualVertice =  origem[atualVertice->dado];
     }
+    //Adiciona a origem a lista tambem e depois incrementa a quantidade de vertices na lista.
+    distanciaMinimaDesc[i++] = a;
+    *distanciaMinima = new int[i];// Aloca exatamente a quantidade necessaria.
+
+    //Inverte a lista para jogas todos que estão em "distanciaMinimaDesc" na outra lista na ordem correta.
+    while (i > 0)
+        (*distanciaMinima)[j++] = distanciaMinimaDesc[--i];
     
-    if(distanciaMinimaDesc != NULL) delete []distanciaMinimaDesc;
+    // LIBERANDO VETORES QUE FORAM ULTILADOS
+    delete []distanciaMinimaDesc;
     delete []origem;
     delete []distancia;
     delete [] situacao;
 
-    return j;
+    return j;// Retorna a quantidade de vertices que foram percorridos até chegar no caminhos.
 }
 
-bool pintarCaminho(Grafo*g, int *caminho , int qtCaminhos){
+bool pintarCaminho(Grafo *g, int *caminho, int qtCaminhos){
+    /* 
+    Marca os vértices e arestas do "caminho" como pintados no grafo;
+    retorna false se a entrada for inválida ou se algum passo do caminho não existir 
+    */
+
+    // Valida ponteiros, grafo não vazio e caminho com pelo menos 1 vértice 
     if (g == NULL || g->qtVertices < 1 || caminho == NULL || qtCaminhos == 0) return false;
 
     Vizinho *atual;
-    for (size_t i = 0; i < (qtCaminhos-1); i++)
+  
+    
+    //Percorre cada par consecutivo (caminho[i] -> caminho[i+1]) do caminho
+    for (size_t i = 0; i < (qtCaminhos - 1); i++)
     {
-        atual = g->ListaVertices[caminho[i]]->comecoVizinho;
-        g->ListaVertices[caminho[i]]->pintado = true;
+        atual = g->ListaVertices[caminho[i]]->comecoVizinho; //Início da lista de vizinhos de caminho[i]
+        g->ListaVertices[caminho[i]]->pintado = true;        //Marca o vértice atual como pintado
+
+        //Procura a aresta que liga caminho[i] a caminho[i+1]
         while (atual != NULL)
         {
-            if (atual->vizinho->dado == caminho[i+1])
+            if (atual->vizinho->dado == caminho[i + 1])
             {
-                atual->pintado = true;
+                atual->pintado = true; // Pinta a aresta de ida
+
+                //Em grafo não direcionado, também pinta a aresta de volta
                 if (!g->direcionado)
                     temVizinho(atual->vizinho, g->ListaVertices[caminho[i]])->pintado = true;
                 break;
             }
             atual = atual->prox;
         }
+
+        //Se não encontrou a conexão para o próximo vértice, o caminho é inválido
         if (atual == NULL) return false;
     }
-    g->ListaVertices[caminho[qtCaminhos-1]]->pintado = true;
+    //Marca o último vértice do caminho como pintado e confirma sucesso
+    g->ListaVertices[caminho[qtCaminhos - 1]]->pintado = true;
     return true;
 }
+
+
+void backtracking(Grafo *g,int *cores, int *minColor,int k , int mColor){
+    /*
+    VALIDAÇÃO SE E POSSIVEL FAZER A RECURSÃO
+        1 CONDIÇÃO: verifica se a coloração ja atingiu a menor numero de cores nesta recursão, se ja ele ja corta aqui 
+        serve como poda para tentar deixa o codigo mais rapido
+
+        2, 3, 4 CONDIÇÃO: Servem para verifica se o as condições são validas
+    */
+    if ( mColor >= *minColor || g == NULL || cores == NULL || g->qtVertices == 0 )
+        return;
+    //CODIÇÃO DE PARADA - verifica se  k (vetetices colorido) e igual qtVertices
+    else if (k == g->qtVertices)
+    {
+        // Atribui a nomero de colores usado nessa coloração"*int" para colorir os vertices
+        *minColor = mColor;
+        // Colori o grafo com as devidas cores encontradas
+        for (int i = 0; i < g->qtVertices; i++)
+            g->ListaVertices[i]->cor = cores[i];
+        return;
+    }
+    //v = Primeiro vertice não colorido encontrado na lista de cores
+    int v = -1;
+    Vizinho *atual;
+    //disponivel = Marcas quantas cores temos disponiveis, +1 caso seja necessario escolher uma nova cor.
+    bool disponivel[mColor+1];
+    for (int i = 0; i < (mColor+1); i++)disponivel[i] = true;// inicializa todos como true
+
+    // Encontra o primeiro vertice sem cor na lista
+    for(int i = 0; i < g->qtVertices;i++) 
+        if (cores[i] == -1)
+        {
+            v = i;
+            break;
+        }
+    
+    atual = g->ListaVertices[v]->comecoVizinho;
+
+    //Busca na vizinhança do vertices verifica se seus vizinhos tem quer se tiver aloca no array de cores que esta cor esta indisponivel 'false'
+    while (atual != NULL)
+    {
+        if(cores[atual->vizinho->dado] != -1) 
+            disponivel[cores[atual->vizinho->dado]] = false;
+        atual = atual->prox;
+    }
+
+    // Busca a primeira cor disponivel no array
+    for(int i = 0; i < (mColor + 1);  i++)
+        if (disponivel[i] == true)
+        {
+            cores[v] = i;// marca a cor disponivel
+            //chama recursivamente, verificando se a cor do vestice e um cor que ainda não foi usada ou se foi uma cor ja existente 
+            backtracking(g, cores , minColor, k+1 ,(i == mColor)? (i+1):mColor);
+            cores[v] = -1;//volta a -1
+            // testa todas as cores disponiveis para o vestice atual.
+        }
+}
+
+int dsatur(Grafo *g){
+    int coresCompletas = 0, cores = 0 , maiorGrau;
+    int  verticeColorido[g->qtVertices];
+    bool Disponiveis[g->qtVertices];
+    for (int i = 0; i < g->qtVertices; i++) verticeColorido[i] = -1;
+
+    while (coresCompletas < g->qtVertices)
+    {
+        maiorGrau = 0;
+        for(int i = 0; i < g->qtVertices;i++)
+        {
+            if (verticeColorido[i] == -1 && g->ListaVertices[i]->grau > maiorGrau)
+                maiorGrau = g->ListaVertices[i]->dado;
+            Disponiveis[i] = true;
+        }
+        Vizinho *atual = g->ListaVertices[maiorGrau]->comecoVizinho;
+        while (atual != NULL)
+        {
+            if (verticeColorido[atual->vizinho->dado] != -1)
+                Disponiveis[verticeColorido[atual->vizinho->dado]] = false;
+            atual = atual->prox;
+        }
+        for (int i = 0; i < (cores+1); i++)
+            if (Disponiveis[i] == true)
+            {
+                g->ListaVertices[maiorGrau]->cor =  i;
+                verticeColorido[maiorGrau] = i;
+                if(i == cores) cores++;
+                coresCompletas++;
+                break;
+            }
+    }
+    return cores;
+}  
